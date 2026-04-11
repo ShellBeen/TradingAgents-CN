@@ -54,6 +54,8 @@ This branch adds a quant research workbench under `/api/quant` plus a frontend p
 
 ## Next Recommended Steps
 
+See also: `docs/features/quant/QUANT_NEXT_STEPS.md`
+
 1. Add strategy scheduler integration.
 2. Add multi-symbol equal-weight portfolio backtests.
 3. Add screening-to-universe integration.

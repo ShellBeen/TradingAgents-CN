@@ -77,6 +77,14 @@
 - [扩展开发](./development/extending.md) - 如何扩展框架
 - [测试指南](./development/testing.md) - 测试策略和方法
 
+### 📐 项目规则约束
+- [项目规则约束索引](./project-rules/INDEX.md) - 以功能索引驱动的项目约束入口
+- [项目总览与边界规则](./project-rules/01-repo-overview.md) - 仓库分层、目录边界、许可证边界
+- [后端开发规则](./project-rules/02-backend-rules.md) - FastAPI 路由、服务、配置、任务链路约束
+- [前端开发规则](./project-rules/03-frontend-rules.md) - Vue 页面、路由、API 封装和交互约束
+- [数据源与分析引擎规则](./project-rules/04-data-agent-rules.md) - 多市场数据、Agent、Graph、Dataflow 约束
+- [交付与变更检查规则](./project-rules/05-delivery-rules.md) - 文档、测试和交付自检要求
+
 ### 📋 版本发布 (v0.1.7更新)
 - [更新日志](./releases/CHANGELOG.md) - 所有版本更新记录 ✨
 - [v0.1.7发布说明](./releases/v0.1.7-release-notes.md) - 最新版本详细说明 ✨
