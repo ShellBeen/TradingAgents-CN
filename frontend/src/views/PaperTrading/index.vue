@@ -208,11 +208,11 @@
 
     <el-dialog v-model="orderDialog" title="下市场单" width="480px">
       <!-- 分析上下文提示 -->
-      <div v-if="(order as any).analysis_id" class="analysis-context" style="margin-bottom:12px">
+      <div v-if="order.analysis_id" class="analysis-context" style="margin-bottom:12px">
         <el-alert :closable="false" type="info" show-icon>
           <template #title>
-            来自分析报告：<span style="font-family:monospace">{{ (order as any).analysis_id }}</span>
-            <el-button link size="small" type="primary" style="margin-left:8px" @click="viewReport((order as any).analysis_id)">查看报告</el-button>
+            来自分析报告：<span style="font-family:monospace">{{ order.analysis_id }}</span>
+            <el-button link size="small" type="primary" style="margin-left:8px" @click="viewReport(order.analysis_id)">查看报告</el-button>
           </template>
           <div v-if="analysisLoading" style="color:#666">正在加载分析摘要…</div>
           <div v-else-if="analysisContext">
@@ -220,6 +220,26 @@
               <span>标的：{{ analysisContext.stock_symbol || '-' }}</span>
               <span style="margin-left:8px">模型建议：{{ analysisContext.recommendation || '-' }}</span>
             </div>
+          </div>
+        </el-alert>
+      </div>
+
+      <div v-if="order.source_type === 'quant_backtest'" class="analysis-context" style="margin-bottom:12px">
+        <el-alert :closable="false" type="success" show-icon>
+          <template #title>
+            来自量化策略建议单
+          </template>
+          <div style="font-size:12px;color:#666;line-height:1.8">
+            <div>建议单ID：{{ order.signal_id || '-' }}</div>
+            <div>策略：{{ order.strategy_name || order.strategy_id || '-' }}</div>
+            <div>回测ID：{{ order.backtest_id || '-' }}</div>
+            <div>信号日期：{{ order.signal_date || '-' }}</div>
+            <div>建议方向：{{ order.side === 'buy' ? '买入 / 加仓' : '卖出 / 减仓' }}</div>
+            <div>建议数量：{{ order.qty }} 股，目标持仓：{{ order.target_quantity ?? '-' }} 股</div>
+            <div>当前持仓：{{ order.current_quantity ?? '-' }} 股，可卖数量：{{ order.available_quantity ?? '-' }} 股</div>
+            <div>目标仓位：{{ formatRatio(order.target_position_ratio) }}，当前仓位：{{ formatRatio(order.current_position_ratio) }}</div>
+            <div v-if="order.latest_price">参考价格：{{ getCurrencySymbolByMarket(order.market || detectedMarket) }}{{ fmtPrice(order.latest_price) }}，预计成交额：{{ getCurrencySymbolByMarket(order.market || detectedMarket) }}{{ fmtAmount(order.estimated_amount) }}</div>
+            <div v-if="order.rationale">建议说明：{{ order.rationale }}</div>
           </div>
         </el-alert>
       </div>
@@ -276,8 +296,39 @@ const positions = ref<any[]>([])
 const orders = ref<any[]>([])
 const loading = ref({ account: false, positions: false, orders: false })
 
+interface OrderFormState {
+  side: 'buy' | 'sell'
+  code: string
+  qty: number
+  market?: string
+  analysis_id?: string
+  strategy_id?: string
+  strategy_name?: string
+  backtest_id?: string
+  source_type?: string
+  signal_id?: string
+  signal?: number
+  signal_date?: string
+  latest_price?: number
+  rationale?: string
+  estimated_amount?: number
+  target_quantity?: number
+  current_quantity?: number
+  available_quantity?: number
+  target_position_ratio?: number
+  current_position_ratio?: number
+}
+
+function createEmptyOrder(): OrderFormState {
+  return {
+    side: 'buy',
+    code: '',
+    qty: 100
+  }
+}
+
 const orderDialog = ref(false)
-const order = ref({ side: 'buy', code: '', qty: 100 })
+const order = ref<OrderFormState>(createEmptyOrder())
 const detectedMarket = ref<string>('')
 const activeMarketTab = ref<string>('CN')
 
@@ -320,6 +371,17 @@ function getCurrencySymbol(currency: string | undefined) {
   if (currency === 'HKD') return 'HK$'
   if (currency === 'USD') return '$'
   return ''
+}
+
+function getCurrencySymbolByMarket(market: string | undefined) {
+  if (market === 'HK') return 'HK$'
+  if (market === 'US') return '$'
+  return '¥'
+}
+
+function formatRatio(value: number | null | undefined) {
+  if (value == null || Number.isNaN(value as any)) return '-'
+  return `${(Number(value) * 100).toFixed(2)}%`
 }
 
 // 检测市场类型
@@ -428,16 +490,26 @@ async function fetchStockNames(items: any[]) {
 }
 
 function openOrderDialog() {
+  order.value = createEmptyOrder()
+  detectedMarket.value = ''
+  analysisContext.value = null
   orderDialog.value = true
 }
 
 async function submitOrder() {
   try {
     const payload: any = { side: order.value.side as 'buy' | 'sell', code: order.value.code, quantity: Number(order.value.qty) }
-    if ((order.value as any).analysis_id) payload.analysis_id = (order.value as any).analysis_id
+    if (order.value.analysis_id) payload.analysis_id = order.value.analysis_id
+    if (order.value.strategy_id) payload.strategy_id = order.value.strategy_id
+    if (order.value.backtest_id) payload.backtest_id = order.value.backtest_id
+    if (order.value.source_type) payload.source_type = order.value.source_type
+    if (order.value.signal_id) payload.signal_id = order.value.signal_id
     const res = await paperApi.placeOrder(payload)
     if (res.success) {
       ElMessage.success('下单成功')
+      order.value = createEmptyOrder()
+      detectedMarket.value = ''
+      analysisContext.value = null
       orderDialog.value = false
       await refreshAll()
     } else {
@@ -563,6 +635,12 @@ onMounted(() => {
     order.value.code = qCode
     hasPrefill = true
   }
+  const qMarket = String(route.query.market || '').trim().toUpperCase()
+  if (qMarket === 'CN' || qMarket === 'HK' || qMarket === 'US') {
+    order.value.market = qMarket
+    activeMarketTab.value = qMarket
+    hasPrefill = true
+  }
   const qSide = String(route.query.side || '').trim().toLowerCase()
   if (qSide === 'buy' || qSide === 'sell') {
     order.value.side = qSide as 'buy' | 'sell'
@@ -577,9 +655,89 @@ onMounted(() => {
   const qAnalysisId = String(route.query.analysis_id || '').trim()
   if (qAnalysisId) {
     // 暂存于本地，等待提交订单时附带
-    ;(order as any).analysis_id = qAnalysisId
+    order.value.analysis_id = qAnalysisId
     fetchAnalysisContext(qAnalysisId)
     hasPrefill = true
+  }
+  const qStrategyId = String(route.query.strategy_id || '').trim()
+  if (qStrategyId) {
+    order.value.strategy_id = qStrategyId
+    hasPrefill = true
+  }
+  const qStrategyName = String(route.query.strategy_name || '').trim()
+  if (qStrategyName) {
+    order.value.strategy_name = qStrategyName
+    hasPrefill = true
+  }
+  const qBacktestId = String(route.query.backtest_id || '').trim()
+  if (qBacktestId) {
+    order.value.backtest_id = qBacktestId
+    hasPrefill = true
+  }
+  const qSourceType = String(route.query.source_type || '').trim()
+  if (qSourceType) {
+    order.value.source_type = qSourceType
+    hasPrefill = true
+  }
+  const qSignalId = String(route.query.signal_id || '').trim()
+  if (qSignalId) {
+    order.value.signal_id = qSignalId
+    hasPrefill = true
+  }
+  const qSignalDate = String(route.query.signal_date || '').trim()
+  if (qSignalDate) {
+    order.value.signal_date = qSignalDate
+    hasPrefill = true
+  }
+  const qRationale = String(route.query.rationale || '').trim()
+  if (qRationale) {
+    order.value.rationale = qRationale
+    hasPrefill = true
+  }
+
+  const qSignal = Number(route.query.signal)
+  if (!Number.isNaN(qSignal)) {
+    order.value.signal = qSignal
+    hasPrefill = true
+  }
+  const qLatestPrice = Number(route.query.latest_price)
+  if (!Number.isNaN(qLatestPrice) && qLatestPrice > 0) {
+    order.value.latest_price = qLatestPrice
+    hasPrefill = true
+  }
+  const qEstimatedAmount = Number(route.query.estimated_amount)
+  if (!Number.isNaN(qEstimatedAmount) && qEstimatedAmount >= 0) {
+    order.value.estimated_amount = qEstimatedAmount
+    hasPrefill = true
+  }
+  const qTargetQty = Number(route.query.target_quantity)
+  if (!Number.isNaN(qTargetQty) && qTargetQty >= 0) {
+    order.value.target_quantity = Math.round(qTargetQty)
+    hasPrefill = true
+  }
+  const qCurrentQty = Number(route.query.current_quantity)
+  if (!Number.isNaN(qCurrentQty) && qCurrentQty >= 0) {
+    order.value.current_quantity = Math.round(qCurrentQty)
+    hasPrefill = true
+  }
+  const qAvailableQty = Number(route.query.available_quantity)
+  if (!Number.isNaN(qAvailableQty) && qAvailableQty >= 0) {
+    order.value.available_quantity = Math.round(qAvailableQty)
+    hasPrefill = true
+  }
+  const qTargetPositionRatio = Number(route.query.target_position_ratio)
+  if (!Number.isNaN(qTargetPositionRatio) && qTargetPositionRatio >= 0) {
+    order.value.target_position_ratio = qTargetPositionRatio
+    hasPrefill = true
+  }
+  const qCurrentPositionRatio = Number(route.query.current_position_ratio)
+  if (!Number.isNaN(qCurrentPositionRatio) && qCurrentPositionRatio >= 0) {
+    order.value.current_position_ratio = qCurrentPositionRatio
+    hasPrefill = true
+  }
+  detectMarket()
+  if (!detectedMarket.value && order.value.market) {
+    detectedMarket.value = order.value.market
   }
   if (hasPrefill) {
     orderDialog.value = true

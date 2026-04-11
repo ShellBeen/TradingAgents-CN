@@ -115,6 +115,28 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/quant',
+    name: 'QuantWorkbench',
+    component: () => import('@/layouts/BasicLayout.vue'),
+    meta: {
+      title: '量化工具',
+      icon: 'DataAnalysis',
+      requiresAuth: true,
+      transition: 'slide-up'
+    },
+    children: [
+      {
+        path: '',
+        name: 'QuantWorkbenchHome',
+        component: () => import('@/views/Quant/index.vue'),
+        meta: {
+          title: '量化工具',
+          requiresAuth: true
+        }
+      }
+    ]
+  },
+  {
     path: '/learning',
     name: 'Learning',
     component: () => import('@/layouts/BasicLayout.vue'),

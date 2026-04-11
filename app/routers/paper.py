@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from bson import ObjectId
 from pydantic import BaseModel, Field
 from typing import Literal, Optional, Dict, Any, List, Tuple
 from datetime import datetime
@@ -28,6 +29,10 @@ class PlaceOrderRequest(BaseModel):
     market: Optional[str] = Field(None, description="市场类型 (CN/HK/US)，不传则自动识别")
     # 可选：关联的分析ID，便于从分析页面一键下单后追踪
     analysis_id: Optional[str] = None
+    strategy_id: Optional[str] = None
+    backtest_id: Optional[str] = None
+    source_type: Optional[str] = None
+    signal_id: Optional[str] = None
 
 
 def _detect_market_and_code(code: str) -> Tuple[str, str]:
@@ -356,6 +361,10 @@ async def place_order(payload: PlaceOrderRequest, current_user: dict = Depends(g
     side = payload.side
     qty = int(payload.quantity)
     analysis_id = getattr(payload, "analysis_id", None)
+    strategy_id = getattr(payload, "strategy_id", None)
+    backtest_id = getattr(payload, "backtest_id", None)
+    source_type = getattr(payload, "source_type", None)
+    signal_id = getattr(payload, "signal_id", None)
 
     # 2. 确定货币
     currency_map = {
@@ -508,7 +517,15 @@ async def place_order(payload: PlaceOrderRequest, current_user: dict = Depends(g
     }
     if analysis_id:
         order_doc["analysis_id"] = analysis_id
-    await db["paper_orders"].insert_one(order_doc)
+    if strategy_id:
+        order_doc["strategy_id"] = strategy_id
+    if backtest_id:
+        order_doc["backtest_id"] = backtest_id
+    if source_type:
+        order_doc["source_type"] = source_type
+    if signal_id:
+        order_doc["signal_id"] = signal_id
+    order_result = await db["paper_orders"].insert_one(order_doc)
 
     trade_doc = {
         "user_id": current_user["id"],
@@ -525,7 +542,39 @@ async def place_order(payload: PlaceOrderRequest, current_user: dict = Depends(g
     }
     if analysis_id:
         trade_doc["analysis_id"] = analysis_id
-    await db["paper_trades"].insert_one(trade_doc)
+    if strategy_id:
+        trade_doc["strategy_id"] = strategy_id
+    if backtest_id:
+        trade_doc["backtest_id"] = backtest_id
+    if source_type:
+        trade_doc["source_type"] = source_type
+    if signal_id:
+        trade_doc["signal_id"] = signal_id
+    trade_result = await db["paper_trades"].insert_one(trade_doc)
+
+    if signal_id:
+        try:
+            signal_object_id = ObjectId(signal_id)
+            now_dt = datetime.utcnow()
+            await db["quant_paper_signals"].update_one(
+                {"_id": signal_object_id, "user_id": current_user["id"]},
+                {
+                    "$set": {
+                        "status": "applied",
+                        "updated_at": now_dt,
+                        "applied_at": now_dt,
+                        "paper_order_id": order_result.inserted_id,
+                        "paper_trade_id": trade_result.inserted_id,
+                        "applied_side": side,
+                        "applied_quantity": qty,
+                        "applied_price": round(float(price), 4),
+                        "applied_amount": round(float(notional), 2),
+                        "applied_commission": round(float(commission), 2),
+                    }
+                },
+            )
+        except Exception as exc:
+            logger.warning(f"⚠️ 回写量化建议单状态失败 signal_id={signal_id}: {exc}")
 
     return ok({"order": {k: v for k, v in order_doc.items() if k != "_id"}})
 

@@ -1,4 +1,4 @@
-import { ApiClient, type ApiResponse } from './request'
+import { ApiClient } from './request'
 
 export interface CurrencyAmount {
   CNY: number
@@ -45,6 +45,10 @@ export interface PlaceOrderPayload {
   side: 'buy' | 'sell'
   quantity: number
   analysis_id?: string
+  strategy_id?: string
+  backtest_id?: string
+  source_type?: string
+  signal_id?: string
 }
 
 export const paperApi = {
