@@ -79,6 +79,14 @@
               <el-icon><Refresh /></el-icon>
               同步实时行情
             </el-button>
+            <el-button
+              v-if="selectedStocks.length > 0"
+              type="warning"
+              @click="goToBatchAnalysis"
+            >
+              <el-icon><TrendCharts /></el-icon>
+              批量分析 ({{ selectedStocks.length }})
+            </el-button>
             <!-- 只有选中的股票都是A股时才显示批量同步按钮 -->
             <el-button
               v-if="selectedStocksAreAllAShares"
@@ -507,7 +515,8 @@ import {
   Search,
   Refresh,
   Plus,
-  Download
+  Download,
+  TrendCharts
 } from '@element-plus/icons-vue'
 import { favoritesApi } from '@/api/favorites'
 import { tagsApi } from '@/api/tags'
@@ -987,6 +996,31 @@ const analyzeFavorite = (row: any) => {
   router.push({
     name: 'SingleAnalysis',
     query: { stock: row.stock_code, market: normalizeMarketForAnalysis(row.market || 'A股') }
+  })
+}
+
+const goToBatchAnalysis = () => {
+  if (selectedStocks.value.length === 0) {
+    ElMessage.warning('请先选择要分析的股票')
+    return
+  }
+
+  const stocks = Array.from(new Set(
+    selectedStocks.value
+      .map((stock) => String(stock.stock_code || '').trim().toUpperCase())
+      .filter(Boolean)
+  ))
+
+  if (stocks.length === 0) {
+    ElMessage.warning('未找到可用于分析的股票代码')
+    return
+  }
+
+  router.push({
+    name: 'BatchAnalysis',
+    query: {
+      stocks: stocks.join(',')
+    }
   })
 }
 
