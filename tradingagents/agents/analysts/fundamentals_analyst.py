@@ -95,7 +95,7 @@ def _get_company_name_for_fundamentals(ticker: str, market_info: dict) -> str:
         return f"股票{ticker}"
 
 
-def create_fundamentals_analyst(llm, toolkit):
+def create_fundamentals_analyst(llm, toolkit, prompt_override: dict | str = None):
     @log_analyst_module("fundamentals")
     def fundamentals_analyst_node(state):
         logger.debug(f"📊 [DEBUG] ===== 基本面分析师节点开始 =====")
@@ -209,6 +209,19 @@ def create_fundamentals_analyst(llm, toolkit):
             "- 使用中文投资建议（买入/持有/卖出）"
             "现在立即开始调用工具！不要说任何其他话！"
         )
+        override_text = None
+        override_mode = "append"
+        if isinstance(prompt_override, dict):
+            override_text = str(prompt_override.get("text", "")).strip()
+            override_mode = prompt_override.get("mode", "append")
+        elif isinstance(prompt_override, str):
+            override_text = prompt_override.strip()
+        if override_mode not in ("append", "override"):
+            override_mode = "append"
+        if override_text and override_mode == "append":
+            system_message = system_message + f"\n\n用户自定义要求：\n{override_text}"
+        if override_text and override_mode == "override":
+            system_message = override_text
 
         # 系统提示模板
         system_prompt = (

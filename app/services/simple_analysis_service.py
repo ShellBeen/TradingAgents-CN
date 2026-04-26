@@ -377,7 +377,8 @@ def create_analysis_config(
     llm_provider: str,
     market_type: str = "A股",
     quick_model_config: dict = None,  # 新增：快速模型的完整配置
-    deep_model_config: dict = None    # 新增：深度模型的完整配置
+    deep_model_config: dict = None,   # 新增：深度模型的完整配置
+    agent_prompt_overrides: dict = None
 ) -> dict:
     """
     创建分析配置 - 支持数字等级和中文等级
@@ -443,6 +444,8 @@ def create_analysis_config(
     config["llm_provider"] = llm_provider
     config["deep_think_llm"] = deep_model
     config["quick_think_llm"] = quick_model
+    if agent_prompt_overrides:
+        config["agent_prompt_overrides"] = agent_prompt_overrides
 
     # 根据研究深度调整配置 - 支持5个级别（与Web界面保持一致）
     if research_depth == "快速":
@@ -1239,7 +1242,8 @@ class SimpleAnalysisService:
                 quick_model=quick_model,
                 deep_model=deep_model,
                 llm_provider=quick_provider,  # 主要使用快速模型的供应商
-                market_type=market_type  # 使用前端传递的市场类型
+                market_type=market_type,  # 使用前端传递的市场类型
+                agent_prompt_overrides=getattr(request.parameters, 'agent_prompt_overrides', None)
             )
 
             # 🔧 添加混合模式配置

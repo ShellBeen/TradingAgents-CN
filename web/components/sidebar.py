@@ -493,6 +493,7 @@ def render_sidebar():
                 help="输入OpenAI兼容的API端点URL，例如中转服务或本地部署的API",
                 key="custom_openai_base_url_input"
             )
+            st.caption("示例: https://your-relay.example.com/v1  (必须包含 /v1)")
             
             # 更新session state
             st.session_state.custom_openai_base_url = base_url
@@ -506,6 +507,7 @@ def render_sidebar():
                 help="输入API密钥，也可以在.env文件中设置CUSTOM_OPENAI_API_KEY",
                 key="custom_openai_api_key_input"
             )
+            st.caption("建议同时在 .env 中设置 OPENAI_API_KEY 为同一密钥，以兼容部分数据流。")
             
             # 更新session state
             st.session_state.custom_openai_api_key = api_key

@@ -34,6 +34,7 @@ load_dotenv(project_root / ".env", override=True)
 from components.sidebar import render_sidebar
 from components.header import render_header
 from components.analysis_form import render_analysis_form
+from components.agent_prompt_settings import render_agent_prompt_settings
 from components.results_display import render_results
 from components.login import render_login_form, check_authentication, render_user_info, render_sidebar_user_info, render_sidebar_logout, require_permission
 from components.user_activity_dashboard import render_user_activity_dashboard, render_activity_summary_widget
@@ -1128,22 +1129,27 @@ def main():
         col2 = None
     
     with col1:
-        # 1. 分析配置区域
+        # 1. 股票分析配置区域（子页签）
+        st.header("📊 股票分析")
+        tab_analysis, tab_prompts = st.tabs(["⚙️ 分析配置", "🧩 分析师提示词"])
 
-        st.header("⚙️ 分析配置")
+        form_data = {'submitted': False}
+        with tab_analysis:
+            # 渲染分析表单
+            try:
+                form_data = render_analysis_form()
 
-        # 渲染分析表单
-        try:
-            form_data = render_analysis_form()
+                # 验证表单数据格式
+                if not isinstance(form_data, dict):
+                    st.error(f"⚠️ 表单数据格式异常: {type(form_data)}")
+                    form_data = {'submitted': False}
 
-            # 验证表单数据格式
-            if not isinstance(form_data, dict):
-                st.error(f"⚠️ 表单数据格式异常: {type(form_data)}")
+            except Exception as e:
+                st.error(f"❌ 表单渲染失败: {e}")
                 form_data = {'submitted': False}
 
-        except Exception as e:
-            st.error(f"❌ 表单渲染失败: {e}")
-            form_data = {'submitted': False}
+        with tab_prompts:
+            render_agent_prompt_settings()
 
         # 避免显示调试信息
         if form_data and form_data != {'submitted': False}:
@@ -1260,6 +1266,7 @@ def main():
                             llm_provider=config['llm_provider'],
                             market_type=form_data.get('market_type', '美股'),
                             llm_model=config['llm_model'],
+                            agent_prompt_overrides=form_data.get('agent_prompt_overrides', {}),
                             progress_callback=progress_callback
                         )
 

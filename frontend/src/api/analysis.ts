@@ -19,6 +19,13 @@ export interface AnalysisRequest {
   llm_model?: string
 }
 
+export type PromptOverrideMode = 'append' | 'override'
+export interface AgentPromptOverride {
+  text: string
+  mode: PromptOverrideMode
+}
+export type AgentPromptOverrides = Partial<Record<'market' | 'fundamentals' | 'news' | 'social', AgentPromptOverride>>
+
 // 后端期望的请求格式
 export interface SingleAnalysisRequest {
   symbol?: string  // 主字段：6位股票代码
@@ -34,6 +41,7 @@ export interface SingleAnalysisRequest {
     language?: string
     quick_analysis_model?: string
     deep_analysis_model?: string
+    agent_prompt_overrides?: AgentPromptOverrides
   }
 }
 
@@ -476,7 +484,6 @@ export const getStockPlaceholder = (market: string): string => {
   }
   return placeholders[market] ?? '输入股票代码'
 }
-
 
 
 

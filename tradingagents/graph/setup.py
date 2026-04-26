@@ -64,6 +64,21 @@ class GraphSetup:
             raise ValueError("Trading Agents Graph Setup Error: no analysts selected!")
 
         # Create analyst nodes
+        agent_prompt_overrides = self.config.get("agent_prompt_overrides", {}) or {}
+
+        def _get_prompt_override(agent_name: str):
+            value = agent_prompt_overrides.get(agent_name)
+            if isinstance(value, str):
+                text = value.strip()
+                return {"text": text, "mode": "append"} if text else None
+            if isinstance(value, dict):
+                text = str(value.get("text", "")).strip()
+                if text:
+                    mode = value.get("mode", "append")
+                    if mode not in ("append", "override"):
+                        mode = "append"
+                    return {"text": text, "mode": mode}
+            return None
         analyst_nodes = {}
         delete_nodes = {}
         tool_nodes = {}
@@ -90,21 +105,21 @@ class GraphSetup:
 
             # 所有LLM都使用标准分析师
             analyst_nodes["market"] = create_market_analyst(
-                self.quick_thinking_llm, self.toolkit
+                self.quick_thinking_llm, self.toolkit, prompt_override=_get_prompt_override("market")
             )
             delete_nodes["market"] = create_msg_delete()
             tool_nodes["market"] = self.tool_nodes["market"]
 
         if "social" in selected_analysts:
             analyst_nodes["social"] = create_social_media_analyst(
-                self.quick_thinking_llm, self.toolkit
+                self.quick_thinking_llm, self.toolkit, prompt_override=_get_prompt_override("social")
             )
             delete_nodes["social"] = create_msg_delete()
             tool_nodes["social"] = self.tool_nodes["social"]
 
         if "news" in selected_analysts:
             analyst_nodes["news"] = create_news_analyst(
-                self.quick_thinking_llm, self.toolkit
+                self.quick_thinking_llm, self.toolkit, prompt_override=_get_prompt_override("news")
             )
             delete_nodes["news"] = create_msg_delete()
             tool_nodes["news"] = self.tool_nodes["news"]
@@ -131,7 +146,7 @@ class GraphSetup:
 
             # 所有LLM都使用标准分析师（包含强制工具调用机制）
             analyst_nodes["fundamentals"] = create_fundamentals_analyst(
-                self.quick_thinking_llm, self.toolkit
+                self.quick_thinking_llm, self.toolkit, prompt_override=_get_prompt_override("fundamentals")
             )
             delete_nodes["fundamentals"] = create_msg_delete()
             tool_nodes["fundamentals"] = self.tool_nodes["fundamentals"]

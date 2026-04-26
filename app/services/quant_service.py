@@ -24,6 +24,7 @@ from app.models.quant import (
     StrategyType,
 )
 from tradingagents.dataflows.data_source_manager import get_data_source_manager
+from tradingagents.tools.analysis.indicators import boll, kdj, macd
 
 
 STRATEGY_TEMPLATES: Dict[str, Dict[str, Any]] = {
@@ -91,6 +92,107 @@ STRATEGY_TEMPLATES: Dict[str, Dict[str, Any]] = {
                 "max": 90,
                 "default": 55.0,
                 "description": "Exit when RSI is greater than or equal to this value.",
+            },
+        ],
+    },
+    StrategyType.VOLUME_BOLL_KDJ_MACD.value: {
+        "key": StrategyType.VOLUME_BOLL_KDJ_MACD.value,
+        "display_name": "Volume + BOLL/KDJ/MACD",
+        "description": "Long-only breakout strategy requiring volume confirmation, BOLL breakout, KDJ golden cross, and MACD trend confirmation.",
+        "market": "CN",
+        "frequency": "daily",
+        "defaults": {
+            "boll_window": 20,
+            "boll_std": 2.0,
+            "kdj_n": 9,
+            "kdj_m1": 3,
+            "kdj_m2": 3,
+            "macd_fast": 12,
+            "macd_slow": 26,
+            "macd_signal": 9,
+            "volume_window": 20,
+            "volume_multiplier": 1.2,
+        },
+        "parameters": [
+            {
+                "name": "boll_window",
+                "type": "int",
+                "min": 5,
+                "max": 120,
+                "default": 20,
+                "description": "BOLL moving average window.",
+            },
+            {
+                "name": "boll_std",
+                "type": "float",
+                "min": 1.0,
+                "max": 4.0,
+                "default": 2.0,
+                "description": "BOLL standard deviation multiplier.",
+            },
+            {
+                "name": "kdj_n",
+                "type": "int",
+                "min": 5,
+                "max": 30,
+                "default": 9,
+                "description": "KDJ lookback window.",
+            },
+            {
+                "name": "kdj_m1",
+                "type": "int",
+                "min": 2,
+                "max": 10,
+                "default": 3,
+                "description": "KDJ K smoothing factor.",
+            },
+            {
+                "name": "kdj_m2",
+                "type": "int",
+                "min": 2,
+                "max": 10,
+                "default": 3,
+                "description": "KDJ D smoothing factor.",
+            },
+            {
+                "name": "macd_fast",
+                "type": "int",
+                "min": 4,
+                "max": 30,
+                "default": 12,
+                "description": "MACD fast EMA window.",
+            },
+            {
+                "name": "macd_slow",
+                "type": "int",
+                "min": 8,
+                "max": 60,
+                "default": 26,
+                "description": "MACD slow EMA window.",
+            },
+            {
+                "name": "macd_signal",
+                "type": "int",
+                "min": 3,
+                "max": 30,
+                "default": 9,
+                "description": "MACD signal EMA window.",
+            },
+            {
+                "name": "volume_window",
+                "type": "int",
+                "min": 5,
+                "max": 120,
+                "default": 20,
+                "description": "Rolling volume average window.",
+            },
+            {
+                "name": "volume_multiplier",
+                "type": "float",
+                "min": 0.5,
+                "max": 5.0,
+                "default": 1.2,
+                "description": "Required multiple of average volume for entry.",
             },
         ],
     },
@@ -209,6 +311,47 @@ class QuantService:
             merged["rsi_window"] = rsi_window
             merged["entry_threshold"] = entry_threshold
             merged["exit_threshold"] = exit_threshold
+            return merged
+
+        if strategy_key == StrategyType.VOLUME_BOLL_KDJ_MACD.value:
+            boll_window = int(merged["boll_window"])
+            boll_std = float(merged["boll_std"])
+            kdj_n = int(merged["kdj_n"])
+            kdj_m1 = int(merged["kdj_m1"])
+            kdj_m2 = int(merged["kdj_m2"])
+            macd_fast = int(merged["macd_fast"])
+            macd_slow = int(merged["macd_slow"])
+            macd_signal = int(merged["macd_signal"])
+            volume_window = int(merged["volume_window"])
+            volume_multiplier = float(merged["volume_multiplier"])
+
+            if boll_window < 5:
+                raise ValueError("boll_window must be at least 5")
+            if not (1.0 <= boll_std <= 4.0):
+                raise ValueError("boll_std must be between 1.0 and 4.0")
+            if kdj_n < 5:
+                raise ValueError("kdj_n must be at least 5")
+            if kdj_m1 < 2 or kdj_m2 < 2:
+                raise ValueError("kdj_m1 and kdj_m2 must be at least 2")
+            if macd_fast < 2 or macd_slow < 3 or macd_fast >= macd_slow:
+                raise ValueError("MACD windows must satisfy 2 <= macd_fast < macd_slow")
+            if macd_signal < 2:
+                raise ValueError("macd_signal must be at least 2")
+            if volume_window < 5:
+                raise ValueError("volume_window must be at least 5")
+            if volume_multiplier <= 0:
+                raise ValueError("volume_multiplier must be positive")
+
+            merged["boll_window"] = boll_window
+            merged["boll_std"] = boll_std
+            merged["kdj_n"] = kdj_n
+            merged["kdj_m1"] = kdj_m1
+            merged["kdj_m2"] = kdj_m2
+            merged["macd_fast"] = macd_fast
+            merged["macd_slow"] = macd_slow
+            merged["macd_signal"] = macd_signal
+            merged["volume_window"] = volume_window
+            merged["volume_multiplier"] = volume_multiplier
             return merged
 
         raise ValueError(f"Unsupported strategy_type: {strategy_key}")
@@ -544,6 +687,8 @@ class QuantService:
             backtest_df = self._build_ma_cross_signals(price_df, params, risk)
         elif strategy_type == StrategyType.RSI_REVERSION.value:
             backtest_df = self._build_rsi_reversion_signals(price_df, params, risk)
+        elif strategy_type == StrategyType.VOLUME_BOLL_KDJ_MACD.value:
+            backtest_df = self._build_volume_boll_kdj_macd_signals(price_df, params, risk)
         else:
             raise ValueError(f"Unsupported strategy type: {strategy_type}")
 
@@ -614,6 +759,14 @@ class QuantService:
             return max(int(params.get("long_window", 20)) * 8, 180)
         if strategy_type == StrategyType.RSI_REVERSION.value:
             return max(int(params.get("rsi_window", 14)) * 10, 120)
+        if strategy_type == StrategyType.VOLUME_BOLL_KDJ_MACD.value:
+            longest_window = max(
+                int(params.get("boll_window", 20)),
+                int(params.get("kdj_n", 9)),
+                int(params.get("macd_slow", 26)),
+                int(params.get("volume_window", 20)),
+            )
+            return max(longest_window * 12, 180)
         return 180
 
     async def _calculate_currency_equity(self, user_id: str, currency: str) -> float:
@@ -659,8 +812,10 @@ class QuantService:
             out["high"] = out["close"]
         if "low" not in out.columns:
             out["low"] = out["close"]
+        if "vol" not in out.columns:
+            out["vol"] = np.nan
 
-        return out[["date", "open", "high", "low", "close"]].reset_index(drop=True)
+        return out[["date", "open", "high", "low", "close", "vol"]].reset_index(drop=True)
 
     def _build_ma_cross_signals(self, df: pd.DataFrame, params: Dict[str, Any], risk: Dict[str, Any]) -> pd.DataFrame:
         out = df.copy()
@@ -686,6 +841,78 @@ class QuantService:
             if not in_position and rsi_value <= entry_threshold:
                 in_position = True
             elif in_position and rsi_value >= exit_threshold:
+                in_position = False
+            positions.append(max_position if in_position else 0.0)
+
+        out["target_position"] = positions
+        return out
+
+    def _build_volume_boll_kdj_macd_signals(self, df: pd.DataFrame, params: Dict[str, Any], risk: Dict[str, Any]) -> pd.DataFrame:
+        out = df.copy()
+        if "vol" not in out.columns or out["vol"].dropna().empty:
+            raise ValueError("Volume data is required for volume_boll_kdj_macd")
+
+        boll_df = boll(out["close"], n=int(params["boll_window"]), k=float(params["boll_std"]))
+        kdj_df = kdj(
+            out["high"],
+            out["low"],
+            out["close"],
+            n=int(params["kdj_n"]),
+            m1=int(params["kdj_m1"]),
+            m2=int(params["kdj_m2"]),
+        )
+        macd_df = macd(
+            out["close"],
+            fast=int(params["macd_fast"]),
+            slow=int(params["macd_slow"]),
+            signal=int(params["macd_signal"]),
+        )
+
+        for frame in (boll_df, kdj_df, macd_df):
+            for column in frame.columns:
+                out[column] = frame[column]
+
+        out["volume_ma"] = out["vol"].rolling(
+            window=int(params["volume_window"]),
+            min_periods=int(params["volume_window"]),
+        ).mean()
+
+        out["entry_signal"] = (
+            (out["close"] > out["boll_upper"])
+            & (out["close"].shift(1) <= out["boll_upper"].shift(1))
+            & (out["kdj_k"] > out["kdj_d"])
+            & (out["kdj_k"].shift(1) <= out["kdj_d"].shift(1))
+            & (out["vol"] >= out["volume_ma"] * float(params["volume_multiplier"]))
+            & (out["dif"] > out["dea"])
+            & (out["macd_hist"] > 0)
+        )
+        out["exit_signal"] = (
+            (out["close"] < out["boll_mid"])
+            | ((out["kdj_k"] < out["kdj_d"]) & (out["kdj_k"].shift(1) >= out["kdj_d"].shift(1)))
+            | (out["dif"] < out["dea"])
+            | (out["macd_hist"] < 0)
+        )
+        out = out.dropna(
+            subset=[
+                "boll_mid",
+                "boll_upper",
+                "kdj_k",
+                "kdj_d",
+                "dif",
+                "dea",
+                "macd_hist",
+                "volume_ma",
+            ]
+        ).copy()
+
+        positions: List[float] = []
+        in_position = False
+        max_position = float(risk["max_position"])
+
+        for row in out.itertuples(index=False):
+            if not in_position and bool(row.entry_signal):
+                in_position = True
+            elif in_position and bool(row.exit_signal):
                 in_position = False
             positions.append(max_position if in_position else 0.0)
 

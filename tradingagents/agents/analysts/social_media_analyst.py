@@ -89,7 +89,7 @@ def _get_company_name_for_social_media(ticker: str, market_info: dict) -> str:
         return f"股票{ticker}"
 
 
-def create_social_media_analyst(llm, toolkit):
+def create_social_media_analyst(llm, toolkit, prompt_override: dict | str = None):
     @log_analyst_module("social_media")
     def social_media_analyst_node(state):
         # 🔧 工具调用计数器 - 防止无限循环
@@ -154,6 +154,19 @@ def create_social_media_analyst(llm, toolkit):
 请撰写详细的中文分析报告，并在报告末尾附上Markdown表格总结关键发现。
 注意：由于中国社交媒体API限制，如果数据获取受限，请明确说明并提供替代分析建议。"""
         )
+        override_text = None
+        override_mode = "append"
+        if isinstance(prompt_override, dict):
+            override_text = str(prompt_override.get("text", "")).strip()
+            override_mode = prompt_override.get("mode", "append")
+        elif isinstance(prompt_override, str):
+            override_text = prompt_override.strip()
+        if override_mode not in ("append", "override"):
+            override_mode = "append"
+        if override_text and override_mode == "append":
+            system_message = system_message + f"\n\n用户自定义要求：\n{override_text}"
+        if override_text and override_mode == "override":
+            system_message = override_text
 
         prompt = ChatPromptTemplate.from_messages(
             [

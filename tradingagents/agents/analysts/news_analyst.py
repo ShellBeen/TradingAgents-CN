@@ -16,7 +16,7 @@ from tradingagents.agents.utils.google_tool_handler import GoogleToolCallHandler
 logger = get_logger("analysts.news")
 
 
-def create_news_analyst(llm, toolkit):
+def create_news_analyst(llm, toolkit, prompt_override: dict | str = None):
     @log_analyst_module("news")
     def news_analyst_node(state):
         start_time = datetime.now()
@@ -146,6 +146,19 @@ def create_news_analyst(llm, toolkit):
 
 请撰写详细的中文分析报告，并在报告末尾附上Markdown表格总结关键发现。"""
         )
+        override_text = None
+        override_mode = "append"
+        if isinstance(prompt_override, dict):
+            override_text = str(prompt_override.get("text", "")).strip()
+            override_mode = prompt_override.get("mode", "append")
+        elif isinstance(prompt_override, str):
+            override_text = prompt_override.strip()
+        if override_mode not in ("append", "override"):
+            override_mode = "append"
+        if override_text and override_mode == "append":
+            system_message = system_message + f"\n\n用户自定义要求：\n{override_text}"
+        if override_text and override_mode == "override":
+            system_message = override_text
 
         prompt = ChatPromptTemplate.from_messages(
             [

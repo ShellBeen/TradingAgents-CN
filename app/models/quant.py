@@ -16,6 +16,7 @@ class StrategyType(str, Enum):
 
     MA_CROSS = "ma_cross"
     RSI_REVERSION = "rsi_reversion"
+    VOLUME_BOLL_KDJ_MACD = "volume_boll_kdj_macd"
 
 
 class StrategyStatus(str, Enum):
@@ -89,4 +90,3 @@ class QuantBacktestListQuery(BaseModel):
     """Simple query model for listing stored backtests."""
 
     limit: int = Field(default=20, ge=1, le=100)
-

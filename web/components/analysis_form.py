@@ -24,7 +24,6 @@ def render_analysis_form():
 
     # 获取缓存的表单配置（确保不为None）
     cached_config = st.session_state.get('form_config') or {}
-
     # 调试信息（只在没有分析运行时记录，避免重复）
     if not st.session_state.get('analysis_running', False):
         if cached_config:
@@ -217,6 +216,11 @@ def render_analysis_form():
                 help="可以输入特定的分析要求，AI会在分析中重点关注"
             )
 
+        # 分析师提示词来自“股票分析”页签下的“分析师提示词”子页签
+        agent_prompt_overrides = st.session_state.get('agent_prompt_overrides')
+        if agent_prompt_overrides is None:
+            agent_prompt_overrides = cached_config.get('agent_prompt_overrides', {}) if cached_config else {}
+
         # 显示输入状态提示
         if not stock_symbol:
             st.info("💡 请在上方输入股票代码，输入完成后按回车键确认")
@@ -252,7 +256,10 @@ def render_analysis_form():
             'selected_analysts': [a[0] for a in selected_analysts],
             'include_sentiment': include_sentiment,
             'include_risk_assessment': include_risk_assessment,
-            'custom_prompt': custom_prompt
+            'custom_prompt': custom_prompt,
+            'agent_prompt_overrides': agent_prompt_overrides,
+            'prompt_templates': st.session_state.get('prompt_templates', {}),
+            'active_prompt_template': st.session_state.get('active_prompt_template', '')
         }
 
         # 如果配置发生变化，立即保存（即使没有提交）
@@ -298,7 +305,10 @@ def render_analysis_form():
             'research_depth': research_depth,
             'include_sentiment': include_sentiment,
             'include_risk_assessment': include_risk_assessment,
-            'custom_prompt': custom_prompt
+            'custom_prompt': custom_prompt,
+            'agent_prompt_overrides': agent_prompt_overrides,
+            'prompt_templates': st.session_state.get('prompt_templates', {}),
+            'active_prompt_template': st.session_state.get('active_prompt_template', '')
         }
 
         # 保存表单配置到缓存和持久化存储
@@ -309,7 +319,10 @@ def render_analysis_form():
             'selected_analysts': [a[0] for a in selected_analysts],
             'include_sentiment': include_sentiment,
             'include_risk_assessment': include_risk_assessment,
-            'custom_prompt': custom_prompt
+            'custom_prompt': custom_prompt,
+            'agent_prompt_overrides': agent_prompt_overrides,
+            'prompt_templates': st.session_state.get('prompt_templates', {}),
+            'active_prompt_template': st.session_state.get('active_prompt_template', '')
         }
         st.session_state.form_config = form_config
 

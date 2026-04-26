@@ -18,6 +18,13 @@ export enum BatchStatus {
 }
 
 // 分析参数
+export type PromptOverrideMode = 'append' | 'override'
+export interface AgentPromptOverride {
+  text: string
+  mode: PromptOverrideMode
+}
+export type AgentPromptOverrides = Partial<Record<'market' | 'fundamentals' | 'news' | 'social', AgentPromptOverride>>
+
 export interface AnalysisParameters {
   market_type: 'A股' | '美股' | '港股'
   analysis_date?: string
@@ -26,6 +33,7 @@ export interface AnalysisParameters {
   custom_prompt?: string
   include_charts: boolean
   language: 'zh-CN' | 'en-US'
+  agent_prompt_overrides?: AgentPromptOverrides
 }
 
 // 分析结果

@@ -92,7 +92,7 @@ def _get_company_name(ticker: str, market_info: dict) -> str:
         return f"股票{ticker}"
 
 
-def create_market_analyst(llm, toolkit):
+def create_market_analyst(llm, toolkit, prompt_override: dict | str = None):
 
     def market_analyst_node(state):
         logger.debug(f"📈 [DEBUG] ===== 市场分析师节点开始 =====")
@@ -138,10 +138,21 @@ def create_market_analyst(llm, toolkit):
         logger.info(f"📊 [市场分析师] 目标市场: {market_info['market_name']}")
 
         # 🔥 优化：将输出格式要求放在系统提示的开头，确保LLM遵循格式
+        override_text = None
+        override_mode = "append"
+        if isinstance(prompt_override, dict):
+            override_text = str(prompt_override.get("text", "")).strip()
+            override_mode = prompt_override.get("mode", "append")
+        elif isinstance(prompt_override, str):
+            override_text = prompt_override.strip()
+        if override_mode not in ("append", "override"):
+            override_mode = "append"
+        custom_instructions = f"\n\n用户自定义要求：\n{override_text}" if override_text and override_mode == "append" else ""
         prompt = ChatPromptTemplate.from_messages(
             [
                 (
                     "system",
+                    (
                     "你是一位专业的股票技术分析师，与其他分析师协作。\n"
                     "\n"
                     "📋 **分析对象：**\n"
@@ -187,11 +198,20 @@ def create_market_analyst(llm, toolkit):
                     "- 如果你有明确的技术面投资建议（买入/持有/卖出），请在投资建议部分明确标注\n"
                     "- 不要使用'最终交易建议'前缀，因为最终决策需要综合所有分析师的意见\n"
                     "\n"
-                    "请使用中文，基于真实数据进行分析。",
+                    "请使用中文，基于真实数据进行分析。"
+                    + custom_instructions
+                    ),
                 ),
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )
+        if override_text and override_mode == "override":
+            prompt = ChatPromptTemplate.from_messages(
+                [
+                    ("system", override_text),
+                    MessagesPlaceholder(variable_name="messages"),
+                ]
+            )
 
         # 安全地获取工具名称，处理函数和工具对象
         tool_names = []

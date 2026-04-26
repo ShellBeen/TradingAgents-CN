@@ -183,7 +183,8 @@ class AnalysisService:
                 llm_provider=llm_provider,
                 market_type=getattr(task.parameters, 'market_type', "A股"),
                 quick_model_config=quick_model_config,  # 传递模型配置
-                deep_model_config=deep_model_config     # 传递模型配置
+                deep_model_config=deep_model_config,    # 传递模型配置
+                agent_prompt_overrides=getattr(task.parameters, 'agent_prompt_overrides', None)
             )
 
             # 启动引擎
@@ -305,7 +306,8 @@ class AnalysisService:
                 llm_provider=llm_provider,
                 market_type=getattr(task.parameters, 'market_type', "A股"),
                 quick_model_config=quick_model_config,  # 传递模型配置
-                deep_model_config=deep_model_config     # 传递模型配置
+                deep_model_config=deep_model_config,    # 传递模型配置
+                agent_prompt_overrides=getattr(task.parameters, 'agent_prompt_overrides', None)
             )
 
             # 获取TradingAgents实例
@@ -670,7 +672,8 @@ class AnalysisService:
                 llm_provider=llm_provider,
                 market_type=getattr(task.parameters, 'market_type', "A股"),
                 quick_model_config=quick_model_config,  # 传递模型配置
-                deep_model_config=deep_model_config     # 传递模型配置
+                deep_model_config=deep_model_config,    # 传递模型配置
+                agent_prompt_overrides=getattr(task.parameters, 'agent_prompt_overrides', None)
             )
             
             if progress_callback:

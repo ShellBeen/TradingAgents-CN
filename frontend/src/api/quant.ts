@@ -1,6 +1,6 @@
 import { ApiClient } from './request'
 
-export type StrategyType = 'ma_cross' | 'rsi_reversion'
+export type StrategyType = 'ma_cross' | 'rsi_reversion' | 'volume_boll_kdj_macd'
 export type StrategyStatus = 'draft' | 'active' | 'archived'
 
 export interface StrategyRiskSettings {
