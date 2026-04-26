@@ -278,6 +278,11 @@ export const analysisApi = {
     })
   },
 
+  // 获取默认提示词
+  getDefaultPrompts(): Promise<ApiResponse<Record<string, string>>> {
+    return request.get('/api/agent-prompts/defaults')
+  },
+
   // 获取分析统计
   getAnalysisStats(params?: {
     start_date?: string

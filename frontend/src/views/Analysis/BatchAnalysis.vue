@@ -511,7 +511,28 @@ const submitBatchAnalysis = async () => {
         include_risk: batchForm.includeRisk,
         language: batchForm.language,
         quick_analysis_model: modelSettings.value.quickAnalysisModel,
-        deep_analysis_model: modelSettings.value.deepAnalysisModel
+        deep_analysis_model: modelSettings.value.deepAnalysisModel,
+        agent_prompt_overrides: (() => {
+          try {
+            const saved = localStorage.getItem('agent_prompt_current_config_v2')
+            if (saved) {
+              const config = JSON.parse(saved)
+              const overrides: Record<string, { text: string; mode: string }> = {}
+              Object.entries(config).forEach(([id, override]: [string, any]) => {
+                if (override && override.text?.trim()) {
+                  overrides[id] = {
+                    text: override.text.trim(),
+                    mode: override.mode || 'append'
+                  }
+                }
+              })
+              return Object.keys(overrides).length > 0 ? overrides : undefined
+            }
+          } catch (e) {
+            console.error('加载提示词配置失败:', e)
+          }
+          return undefined
+        })()
       }
     }
 

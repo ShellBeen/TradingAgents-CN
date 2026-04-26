@@ -17,8 +17,6 @@
 
     <!-- 主要分析表单 -->
     <div class="analysis-container">
-      <el-tabs v-model="activeStockTab" class="stock-analysis-tabs" type="card">
-        <el-tab-pane label="分析配置" name="config">
           <el-row :gutter="24">
         <!-- 左侧：基础配置 -->
         <el-col :span="18">
@@ -478,116 +476,7 @@
           </el-card>
         </el-col>
       </el-row>
-        </el-tab-pane>
-        <el-tab-pane label="分析师提示词" name="prompt">
-          <el-row :gutter="24">
-            <el-col :span="24">
-              <el-card class="prompt-card" shadow="hover">
-                <template #header>
-                  <div class="card-header">
-                    <h3>分析师提示词</h3>
-                    <el-tag type="info" size="small">可选设置</el-tag>
-                  </div>
-                </template>
-
-                <div class="prompt-content">
-                  <el-alert
-                    type="info"
-                    :closable="false"
-                    title="可针对每位分析师设置提示词。选择“追加”会在系统提示后补充内容，选择“覆盖”会替换系统提示。"
-                    style="margin-bottom: 16px;"
-                  />
-
-                  <div class="prompt-template">
-                    <div class="template-row">
-                      <div class="template-label">模板切换</div>
-                      <div class="template-actions">
-                        <el-select
-                          v-model="activePromptTemplate"
-                          placeholder="选择模板"
-                          size="small"
-                          style="width: 220px"
-                        >
-                          <el-option
-                            v-for="name in promptTemplateNames"
-                            :key="name"
-                            :label="name"
-                            :value="name"
-                          />
-                        </el-select>
-                        <el-button
-                          size="small"
-                          type="primary"
-                          @click="applyPromptTemplate"
-                          :disabled="!activePromptTemplate"
-                        >
-                          一键切换
-                        </el-button>
-                        <el-button
-                          size="small"
-                          type="danger"
-                          plain
-                          @click="deletePromptTemplate"
-                          :disabled="!activePromptTemplate"
-                        >
-                          删除模板
-                        </el-button>
-                      </div>
-                    </div>
-
-                    <div class="template-row">
-                      <div class="template-label">保存模板</div>
-                      <div class="template-actions">
-                        <el-input
-                          v-model="promptTemplateName"
-                          placeholder="模板名称"
-                          size="small"
-                          style="width: 220px"
-                        />
-                        <el-button size="small" type="success" @click="savePromptTemplate">
-                          保存
-                        </el-button>
-                        <el-button size="small" @click="resetAgentPromptOverrides">
-                          清空提示词
-                        </el-button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="prompt-list">
-                    <div
-                      v-for="analyst in ANALYSTS"
-                      :key="analyst.id"
-                      class="prompt-item"
-                    >
-                      <div class="prompt-item-header">
-                        <div class="prompt-item-title">
-                          <div class="prompt-name">{{ analyst.name }}</div>
-                          <div class="prompt-desc">{{ analyst.description }}</div>
-                        </div>
-                        <el-select
-                          v-model="agentPromptOverrides[analyst.id].mode"
-                          size="small"
-                          style="width: 120px"
-                        >
-                          <el-option label="追加" value="append" />
-                          <el-option label="覆盖" value="override" />
-                        </el-select>
-                      </div>
-                      <el-input
-                        v-model="agentPromptOverrides[analyst.id].text"
-                        type="textarea"
-                        :autosize="{ minRows: 3, maxRows: 8 }"
-                        placeholder="输入提示词，支持追加或覆盖系统提示"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </el-card>
-            </el-col>
-          </el-row>
-        </el-tab-pane>
-      </el-tabs>
+      </div>
 
       <!-- 分析结果显示 -->
       <div v-if="showResults && analysisResults" class="results-section">
@@ -933,7 +822,7 @@ const analysisForm = reactive<AnalysisForm>({
   language: 'zh-CN'
 })
 
-const activeStockTab = ref('config')
+const CURRENT_PROMPT_CONFIG_KEY = 'agent_prompt_current_config_v2'
 
 const createEmptyPromptOverrides = (): AgentPromptOverrideStateMap => ({
   market: { text: '', mode: 'append' },
@@ -943,12 +832,6 @@ const createEmptyPromptOverrides = (): AgentPromptOverrideStateMap => ({
 })
 
 const agentPromptOverrides = reactive<AgentPromptOverrideStateMap>(createEmptyPromptOverrides())
-const promptTemplates = ref<Record<string, AgentPromptOverrides>>({})
-const activePromptTemplate = ref('')
-const promptTemplateName = ref('')
-
-const PROMPT_TEMPLATES_KEY = 'analysis_prompt_templates'
-const ACTIVE_PROMPT_TEMPLATE_KEY = 'analysis_prompt_template_active'
 
 // 股票代码验证相关
 const stockCodeError = ref<string>('')
@@ -1042,8 +925,6 @@ const toggleAnalyst = (analystName: string) => {
   }
 }
 
-const promptTemplateNames = computed(() => Object.keys(promptTemplates.value))
-
 const resetAgentPromptOverrides = () => {
   const empty = createEmptyPromptOverrides()
   ;(Object.keys(empty) as AnalystId[]).forEach((id) => {
@@ -1065,106 +946,40 @@ const applyPromptOverrides = (overrides?: AgentPromptOverrides) => {
   })
 }
 
-const buildAgentPromptOverrides = (): AgentPromptOverrides => {
-  const overrides: AgentPromptOverrides = {}
-  ;(Object.keys(agentPromptOverrides) as AnalystId[]).forEach((id) => {
-    const text = agentPromptOverrides[id].text?.trim()
-    if (text) {
-      overrides[id] = {
-        text,
-        mode: agentPromptOverrides[id].mode
-      }
-    }
-  })
-  return overrides
-}
-
-const persistPromptTemplates = () => {
-  localStorage.setItem(PROMPT_TEMPLATES_KEY, JSON.stringify(promptTemplates.value))
-}
-
-const persistActivePromptTemplate = () => {
-  localStorage.setItem(ACTIVE_PROMPT_TEMPLATE_KEY, activePromptTemplate.value || '')
-}
-
-const loadPromptTemplates = () => {
+// 从提示词设置页面加载当前生效配置
+const loadCurrentPromptConfig = () => {
   try {
-    const cached = localStorage.getItem(PROMPT_TEMPLATES_KEY)
-    if (cached) {
-      promptTemplates.value = JSON.parse(cached)
-    }
-    const active = localStorage.getItem(ACTIVE_PROMPT_TEMPLATE_KEY)
-    if (active) {
-      activePromptTemplate.value = active
+    const saved = localStorage.getItem(CURRENT_PROMPT_CONFIG_KEY)
+    if (saved) {
+      const config: AgentPromptOverrides = JSON.parse(saved)
+      applyPromptOverrides(config)
     }
   } catch (error) {
-    console.error('❌ 读取提示词模板失败:', error)
+    console.error('❌ 加载当前提示词配置失败:', error)
   }
 }
 
-const applyPromptTemplate = () => {
-  const template = promptTemplates.value[activePromptTemplate.value]
-  if (!template) return
-  applyPromptOverrides(template)
-  ElMessage.success(`已切换模板：${activePromptTemplate.value}`)
-}
-
-const savePromptTemplate = async () => {
-  const name = promptTemplateName.value.trim()
-  if (!name) {
-    ElMessage.warning('请输入模板名称')
-    return
-  }
-
-  const overrides = buildAgentPromptOverrides()
-  if (Object.keys(overrides).length === 0) {
-    ElMessage.warning('当前没有可保存的提示词')
-    return
-  }
-
-  if (promptTemplates.value[name]) {
-    try {
-      await ElMessageBox.confirm(
-        `模板“${name}”已存在，是否覆盖？`,
-        '提示',
-        { type: 'warning' }
-      )
-    } catch {
-      return
-    }
-  }
-
-  promptTemplates.value = {
-    ...promptTemplates.value,
-    [name]: overrides
-  }
-  activePromptTemplate.value = name
-  promptTemplateName.value = ''
-  persistPromptTemplates()
-  persistActivePromptTemplate()
-  ElMessage.success('模板已保存')
-}
-
-const deletePromptTemplate = async () => {
-  const name = activePromptTemplate.value
-  if (!name || !promptTemplates.value[name]) return
+const buildAgentPromptOverrides = (): AgentPromptOverrides => {
+  // 优先从统一的当前配置读取
   try {
-    await ElMessageBox.confirm(
-      `确定删除模板“${name}”？`,
-      '提示',
-      { type: 'warning' }
-    )
-  } catch {
-    return
+    const saved = localStorage.getItem(CURRENT_PROMPT_CONFIG_KEY)
+    if (saved) {
+      const config: AgentPromptOverrides = JSON.parse(saved)
+      const overrides: AgentPromptOverrides = {}
+      Object.entries(config).forEach(([id, override]) => {
+        if (override && override.text?.trim()) {
+          overrides[id as AnalystId] = {
+            text: override.text.trim(),
+            mode: override.mode || 'append'
+          }
+        }
+      })
+      return overrides
+    }
+  } catch (error) {
+    console.error('❌ 读取提示词配置失败:', error)
   }
-  const { [name]: _, ...rest } = promptTemplates.value
-  promptTemplates.value = rest
-  if (activePromptTemplate.value === name) {
-    activePromptTemplate.value = ''
-  }
-  persistPromptTemplates()
-  persistActivePromptTemplate()
-  ElMessage.success('模板已删除')
+  return {}
 }
 
 // 提交分析
@@ -1243,8 +1058,6 @@ const submitAnalysis = async () => {
     saveTaskToCache(currentTaskId.value, {
       parameters: { ...analysisForm },
       agent_prompt_overrides: buildAgentPromptOverrides(),
-      active_prompt_template: activePromptTemplate.value,
-      prompt_templates: promptTemplates.value,
       submitTime: new Date().toISOString()
     })
 
@@ -2223,13 +2036,6 @@ const clearTaskCache = () => {
 
 const restorePromptSettingsFromCache = (taskData: any) => {
   if (!taskData) return
-  if (taskData.prompt_templates) {
-    promptTemplates.value = { ...promptTemplates.value, ...taskData.prompt_templates }
-    persistPromptTemplates()
-  }
-  if (taskData.active_prompt_template) {
-    activePromptTemplate.value = taskData.active_prompt_template
-  }
   if (taskData.agent_prompt_overrides) {
     applyPromptOverrides(taskData.agent_prompt_overrides)
   }
@@ -2465,17 +2271,10 @@ watch([() => modelSettings.value.quickAnalysisModel, () => modelSettings.value.d
   checkModelSuitability()
 })
 
-watch(activePromptTemplate, () => {
-  persistActivePromptTemplate()
-})
-
 // 页面初始化
 onMounted(async () => {
   initializeModelSettings()
-  loadPromptTemplates()
-  if (activePromptTemplate.value && promptTemplates.value[activePromptTemplate.value]) {
-    applyPromptOverrides(promptTemplates.value[activePromptTemplate.value])
-  }
+  loadCurrentPromptConfig()
 
   // 🆕 从用户偏好加载默认设置
   const authStore = useAuthStore()

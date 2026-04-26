@@ -66,7 +66,15 @@ const routes: RouteRecordRaw[] = [
         name: 'BatchAnalysis',
         component: () => import('@/views/Analysis/BatchAnalysis.vue')
       },
-
+      {
+        path: 'prompts',
+        name: 'AgentPromptSettings',
+        component: () => import('@/views/Analysis/AgentPromptSettings.vue'),
+        meta: {
+          title: '分析师提示词',
+          requiresAuth: true
+        }
+      }
     ]
   },
   {
