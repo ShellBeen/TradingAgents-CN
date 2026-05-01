@@ -476,7 +476,6 @@
           </el-card>
         </el-col>
       </el-row>
-      </div>
 
       <!-- 分析结果显示 -->
       <div v-if="showResults && analysisResults" class="results-section">
